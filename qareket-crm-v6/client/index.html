@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Qareket Engineering — CRM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.css">
+<script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.6/dist/purify.min.js"></script>
+<link rel="stylesheet" href="css/styles.css"/>
+</head>
+<body class="theme-dark">
+
+<!-- ================= AUTH SCREEN ================= -->
+<div id="authScreen" class="auth-screen">
+  <div class="auth-card">
+    <div style="text-align:center;margin-bottom:24px">
+      <img src="img/logo.png" alt="Qareket Engineering" style="max-width:260px;width:100%;height:auto;filter:brightness(1)"/>
+    </div>
+    <p style="text-align:center;color:var(--muted);margin-bottom:24px;font-size:14px">Вход в CRM систему</p>
+
+    <form id="loginForm" class="auth-form">
+      <label>
+        <span>Email</span>
+        <input type="email" id="loginEmail" placeholder="ivan@qareket.kz" required />
+      </label>
+      <label>
+        <span>Пароль</span>
+        <input type="password" id="loginPassword" placeholder="••••••••" required />
+      </label>
+      <button type="submit" class="btn btn-primary btn-block" style="margin-top:8px">
+        <i data-feather="log-in"></i> Войти
+      </button>
+    </form>
+    <div id="loginError" class="auth-error"></div>
+    <p style="text-align:center;color:var(--muted);font-size:12px;margin-top:16px">
+      Демо: admin@qareket.kz / admin123
+    </p>
+  </div>
+</div>
+
+<!-- ================= MAIN APP ================= -->
+<div class="app" id="mainApp" style="display:none">
+
+  <!-- ========== SIDEBAR ========== -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-head">
+      <div class="logo">
+        <img src="img/logo.png" alt="Qareket Engineering" class="sidebar-logo-img"/>
+      </div>
+      <button class="icon-btn collapse-btn" id="collapseBtn"><i data-feather="menu"></i></button>
+    </div>
+
+    <nav class="nav" id="mainNav">
+      <a class="nav-item active" data-view="dashboard"><i data-feather="grid"></i><span>Панель управления</span></a>
+      <a class="nav-item" data-view="leads"><i data-feather="inbox"></i><span>Заявки</span><b class="badge" id="navLeadBadge">0</b></a>
+      <a class="nav-item" data-view="proposals"><i data-feather="file-text"></i><span>КП / Коммерческие</span></a>
+      <a class="nav-item" data-view="clients"><i data-feather="users"></i><span>Клиенты</span></a>
+      <a class="nav-item" data-view="contacts"><i data-feather="user"></i><span>Контакты</span></a>
+      <a class="nav-item" data-view="products"><i data-feather="package"></i><span>Товары / Склад</span></a>
+      <a class="nav-item" data-view="projects"><i data-feather="briefcase"></i><span>Проекты</span></a>
+      <a class="nav-item" data-view="tasks"><i data-feather="check-square"></i><span>Задачи</span></a>
+      <a class="nav-item" data-view="calendar"><i data-feather="calendar"></i><span>Календарь</span></a>
+      <a class="nav-item" data-view="messenger"><i data-feather="message-circle"></i><span>Мессенджер</span><b class="badge" id="messengerBadge" style="display:none">0</b></a>
+      <a class="nav-item" data-view="contacts"><i data-feather="book"></i><span>Контакты</span></a>
+      <a class="nav-item" data-view="mail"><i data-feather="mail"></i><span>Почта</span><b class="badge orange" id="navMailBadge">0</b></a>
+      <a class="nav-item" data-view="reports"><i data-feather="bar-chart-2"></i><span>Отчёты</span></a>
+      <a class="nav-item" data-view="settings"><i data-feather="settings"></i><span>Настройки</span></a>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="integration-card">
+        <div class="integ-head">
+          <div class="integ-icon"><i data-feather="mail"></i></div>
+          <div>
+            <div class="integ-title">IMAP интеграция</div>
+            <div class="integ-status"><span class="dot ok"></span> <span id="imapStatusText">Подключено</span></div>
+          </div>
+        </div>
+        <div class="integ-meta">Последняя синхронизация<br/><b id="lastSyncTime">—</b></div>
+        <button class="btn btn-primary btn-block" id="syncMailBtn"><i data-feather="refresh-cw"></i> Синхронизировать</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ========== MAIN ========== -->
+  <main class="main">
+
+    <!-- TOPBAR -->
+    <header class="topbar">
+      <div class="search">
+        <i data-feather="search"></i>
+        <input placeholder="Поиск по заявкам, клиентам, товарам..." id="globalSearch" />
+        <span class="kbd">Ctrl + K</span>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn notif" id="notifBtn">
+          <i data-feather="bell"></i>
+          <span class="dot-badge" id="notifDot">0</span>
+        </button>
+        <button class="icon-btn" id="mailBtn"><i data-feather="mail"></i></button>
+        <button class="icon-btn" id="themeBtn"><i data-feather="moon" id="themeIcon"></i></button>
+        <div class="sync-pill" title="Outlook / IMAP синхронизация">
+          <i data-feather="refresh-cw"></i> <span id="syncStatusText">Outlook Sync</span> <span class="status-dot ok" id="syncStatusDot"></span>
+        </div>
+        <div class="user-chip" id="userChip" onclick="openProfileModal()" title="Профиль">
+          <div class="user-chip-ava" id="userAvaWrap">
+            <img src="" alt="" id="userAvatar"/>
+          </div>
+          <div>
+            <div class="u-name" id="userName">—</div>
+            <div class="u-role" id="userRole">—</div>
+          </div>
+          <i data-feather="chevron-down"></i>
+        </div>
+        <button class="icon-btn" id="logoutBtn" title="Выйти"><i data-feather="log-out"></i></button>
+      </div>
+    </header>
+
+    <!-- VIEWS CONTAINER -->
+    <div class="views" id="views">
+      <!-- Views будут загружены динамически -->
+      <div id="viewsContainer"></div>
+    </div>
+  </main>
+</div>
+
+<!-- ========== NOTIFICATIONS POPUP ========== -->
+<div class="notif-popup" id="notifPopup">
+  <div class="np-head">
+    <b>Уведомления</b>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span class="notif-sound-toggle on" id="soundToggle" title="Звук уведомлений" onclick="toggleNotifSound()">
+        <i data-feather="volume-2" style="width:13px;height:13px"></i>
+      </span>
+      <span style="cursor:pointer;font-size:11px;color:var(--muted)" title="Тест" onclick="testNotification()">
+        <i data-feather="zap" style="width:13px;height:13px"></i>
+      </span>
+      <a href="#" id="markAllRead" style="font-size:11px">Очистить</a>
+    </div>
+  </div>
+  <div id="socketStatus" style="font-size:10px;padding:4px 12px;color:var(--muted);border-bottom:1px solid var(--line)">
+    <span id="socketStatusText">⏳ Подключение...</span>
+  </div>
+  <ul class="np-list" id="notifList"></ul>
+</div>
+
+<!-- ========== TOAST ========== -->
+<div class="toast-wrap" id="toastWrap"></div>
+
+<!-- ========== MODALS ========== -->
+<div class="modal" id="assignModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3 id="assignModalTitle">Назначить ответственного</h3>
+      <button class="icon-btn" data-close><i data-feather="x"></i></button>
+    </div>
+    <div class="modal-body">
+      <p class="muted">Выберите сотрудника для заявки <b id="assignLeadId"></b>.</p>
+      <ul class="users-pick" id="usersPick"></ul>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>Отмена</button>
+      <button class="btn btn-primary" id="assignConfirm">Назначить</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal big" id="proposalModal">
+  <div class="modal-card xl">
+    <div class="modal-head">
+      <h3>Создание коммерческого предложения</h3>
+      <button class="icon-btn" data-close><i data-feather="x"></i></button>
+    </div>
+    <div class="modal-body" id="proposalModalBody">
+      <!-- Dynamic content -->
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>Отмена</button>
+      <button class="btn btn-ghost" id="saveDraftBtn"><i data-feather="save"></i> Черновик</button>
+      <button class="btn btn-primary" id="sendProposalBtn"><i data-feather="send"></i> Отправить</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="leadModal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>Новая заявка</h3>
+      <button class="icon-btn" data-close><i data-feather="x"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="form">
+        <label>Тема<input id="newLeadTitle" placeholder="Запрос на поставку..."/></label>
+        <label>Клиент<input id="newLeadClient" placeholder="ТОО ..."/></label>
+        <label>Источник
+          <select id="newLeadSrc">
+            <option>Сайт</option><option>E-mail (IMAP)</option><option>Звонок</option><option>Вручную</option>
+          </select>
+        </label>
+        <label>Описание<textarea id="newLeadDesc" rows="3"></textarea></label>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" data-close>Отмена</button>
+      <button class="btn btn-primary" id="createLeadConfirm">Создать</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+<div class="mobile-overlay" id="mobileOverlay" onclick="closeMobileSidebar()"></div>
+<div class="lixor-footer">Qareket CRM &nbsp;·&nbsp; powered by <a href="#" onclick="return false">LIXOR</a></div>
+</body>
+</html>
